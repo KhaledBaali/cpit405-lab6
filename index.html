@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Like Dislike System</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 600px;
+            margin: 50px auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background-color: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        h1 {
+            text-align: center;
+            color: #333;
+        }
+        .buttons {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            margin: 30px 0;
+        }
+        button {
+            padding: 10px 20px;
+            font-size: 16px;
+            cursor: pointer;
+            border: none;
+            border-radius: 5px;
+        }
+        .like-btn {
+            background-color: #4CAF50;
+            color: white;
+        }
+        .dislike-btn {
+            background-color: #f44336;
+            color: white;
+        }
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        .counter {
+            text-align: center;
+            font-size: 24px;
+            margin: 10px 0;
+        }
+        .comment-section {
+            margin-top: 30px;
+            border-top: 1px solid #ddd;
+            padding-top: 20px;
+        }
+        input[type="text"] {
+            width: 70%;
+            padding: 8px;
+            margin-right: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+        .submit-btn {
+            background-color: #008CBA;
+            color: white;
+        }
+        .reset-btn {
+            background-color: #ff9800;
+            color: white;
+            width: 100%;
+            margin-top: 20px;
+        }
+        .comment {
+            background-color: #f9f9f9;
+            padding: 10px;
+            margin: 10px 0;
+            border-left: 3px solid #008CBA;
+        }
+        .message {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 4px;
+            text-align: center;
+        }
+        .success {
+            background-color: #dff0d8;
+            color: #3c763d;
+        }
+        .error {
+            background-color: #f2dede;
+            color: #a94442;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Like and Dislike System</h1>
+        
+        <div id="messageBox"></div>
+        
+        <div class="buttons">
+            <div>
+                <button class="like-btn" id="likeBtn" onclick="like()">Like 👍</button>
+                <div class="counter" id="likeCount">0</div>
+            </div>
+            <div>
+                <button class="dislike-btn" id="dislikeBtn" onclick="dislike()">Dislike 👎</button>
+                <div class="counter" id="dislikeCount">0</div>
+            </div>
+        </div>
+        
+        <div class="comment-section">
+            <h3>Comments</h3>
+            <input type="text" id="commentText" placeholder="Write your comment...">
+            <button class="submit-btn" onclick="addComment()">Submit</button>
+            
+            <div id="commentsList"></div>
+        </div>
+        
+        <button class="reset-btn" onclick="reset()">Reset All</button>
+    </div>
+
+    <script>
+        // Initialize variables
+        var likes = 0;
+        var dislikes = 0;
+        var comments = [];
+
+        // Cookie functions
+        function setCookie(name, value, days) {
+            var d = new Date();
+            d.setTime(d.getTime() + (days * 24 * 60 * 60 * 1000));
+            var expires = "expires=" + d.toUTCString();
+            document.cookie = name + "=" + value + ";" + expires + ";path=/";
+        }
+
+        function getCookie(name) {
+            var cname = name + "=";
+            var ca = document.cookie.split(';');
+            for (var i = 0; i < ca.length; i++) {
+                var c = ca[i];
+                while (c.charAt(0) == ' ') {
+                    c = c.substring(1);
+                }
+                if (c.indexOf(cname) == 0) {
+                    return c.substring(cname.length, c.length);
+                }
+            }
+            return "";
+        }
+
+        function deleteCookie(name) {
+            document.cookie = name + "=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;";
+        }
+
+        // Show message
+        function showMessage(text, type) {
+            var box = document.getElementById('messageBox');
+            box.innerHTML = '<div class="message ' + type + '">' + text + '</div>';
+            setTimeout(function() {
+                box.innerHTML = '';
+            }, 3000);
+        }
+
+        // Load data on page load
+        window.onload = function() {
+            // Load likes and dislikes
+            var savedLikes = getCookie('likes');
+            var savedDislikes = getCookie('dislikes');
+            
+            if (savedLikes) {
+                likes = parseInt(savedLikes);
+                document.getElementById('likeCount').innerHTML = likes;
+            }
+            
+            if (savedDislikes) {
+                dislikes = parseInt(savedDislikes);
+                document.getElementById('dislikeCount').innerHTML = dislikes;
+            }
+            
+            // Check if user voted
+            var voted = getCookie('userVoted');
+            if (voted) {
+                document.getElementById('likeBtn').disabled = true;
+                document.getElementById('dislikeBtn').disabled = true;
+            }
+            
+            // Load comments
+            var savedComments = getCookie('comments');
+            if (savedComments) {
+                comments = JSON.parse(savedComments);
+                displayComments();
+            }
+            
+            // Check if user commented
+            var commented = getCookie('userCommented');
+            if (commented) {
+                document.getElementById('commentText').disabled = true;
+                document.querySelector('.submit-btn').disabled = true;
+            }
+        };
+
+        // Like function
+        function like() {
+            var voted = getCookie('userVoted');
+            if (voted) {
+                showMessage('You already voted!', 'error');
+                return;
+            }
+            
+            likes++;
+            document.getElementById('likeCount').innerHTML = likes;
+            setCookie('likes', likes, 365);
+            setCookie('userVoted', 'yes', 365);
+            
+            document.getElementById('likeBtn').disabled = true;
+            document.getElementById('dislikeBtn').disabled = true;
+            
+            showMessage('Thanks for liking!', 'success');
+        }
+
+        // Dislike function
+        function dislike() {
+            var voted = getCookie('userVoted');
+            if (voted) {
+                showMessage('You already voted!', 'error');
+                return;
+            }
+            
+            dislikes++;
+            document.getElementById('dislikeCount').innerHTML = dislikes;
+            setCookie('dislikes', dislikes, 365);
+            setCookie('userVoted', 'yes', 365);
+            
+            document.getElementById('likeBtn').disabled = true;
+            document.getElementById('dislikeBtn').disabled = true;
+            
+            showMessage('Thanks for your feedback!', 'success');
+        }
+
+        // Add comment
+        function addComment() {
+            var commented = getCookie('userCommented');
+            if (commented) {
+                showMessage('You already commented!', 'error');
+                return;
+            }
+            
+            var text = document.getElementById('commentText').value;
+            if (!text) {
+                showMessage('Please write a comment first!', 'error');
+                return;
+            }
+            
+            var comment = {
+                text: text,
+                date: new Date().toLocaleString()
+            };
+            
+            comments.push(comment);
+            setCookie('comments', JSON.stringify(comments), 365);
+            setCookie('userCommented', 'yes', 365);
+            
+            displayComments();
+            document.getElementById('commentText').value = '';
+            document.getElementById('commentText').disabled = true;
+            document.querySelector('.submit-btn').disabled = true;
+            
+            showMessage('Comment added!', 'success');
+        }
+
+        // Display comments
+        function displayComments() {
+            var list = document.getElementById('commentsList');
+            list.innerHTML = '';
+            
+            for (var i = 0; i < comments.length; i++) {
+                var div = document.createElement('div');
+                div.className = 'comment';
+                div.innerHTML = '<p>' + comments[i].text + '</p><small>' + comments[i].date + '</small>';
+                list.appendChild(div);
+            }
+        }
+
+        // Reset function
+        function reset() {
+            var confirm = window.confirm('Are you sure you want to reset everything?');
+            if (confirm) {
+                deleteCookie('userVoted');
+                deleteCookie('userCommented');
+                
+                document.getElementById('likeBtn').disabled = false;
+                document.getElementById('dislikeBtn').disabled = false;
+                document.getElementById('commentText').disabled = false;
+                document.querySelector('.submit-btn').disabled = false;
+                
+                showMessage('Reset successful! You can vote and comment again.', 'success');
+            }
+        }
+    </script>
+</body>
+</html>
